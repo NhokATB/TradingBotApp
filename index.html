@@ -62,9 +62,9 @@ footer > div { max-width:520px; margin:0 auto; padding:10px 16px calc(12px + env
 
   <div id="analysis" hidden>
     <div class="sec" style="margin-top:0"><span class="lbl">Phân tích đa khung</span></div>
-    <div class="card" style="margin-bottom:18px"><div class="row">
+    <div class="card" style="margin-bottom:18px"><div class="row" style="flex-wrap:wrap">
       <select id="anCoin" aria-label="Coin cần phân tích"></select>
-      <button type="button" class="pill" id="analyze">Phân tích</button>
+      <span class="pills"><button type="button" class="pill" id="analyze">Phân tích</button><button type="button" class="pill" id="analyzeShort" hidden>4h → 15m</button></span>
     </div></div>
     <div class="sec"><span class="lbl">Thông tin lệnh</span></div>
   </div>
@@ -342,6 +342,11 @@ function start() {
     $("anCoin").append(...cfg.an.map(coin => new Option(coin, coin)));
     if (cfg.o && cfg.an.includes(cfg.o.s)) $("anCoin").value = cfg.o.s;
     $("analyze").onclick = () => submit(JSON.stringify({ analyze: $("anCoin").value }));
+    $("analyzeShort").onclick = () => submit(JSON.stringify({ analyze: $("anCoin").value, kind: "NGAN" }));
+    if (cfg.ans) {  // bot bản cũ không gửi ans: giữ một nút như trước
+      $("analyze").textContent = "Tổng thể";
+      $("analyzeShort").hidden = false;
+    }
     $("analysis").hidden = false;
   }
   for (const id of ["ts", "ac"]) {
