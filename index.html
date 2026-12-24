@@ -60,6 +60,15 @@ footer > div { max-width:520px; margin:0 auto; padding:10px 16px calc(12px + env
 <main>
   <header><h1>Đặt lệnh mua</h1></header>
 
+  <div id="analysis" hidden>
+    <div class="sec" style="margin-top:0"><span class="lbl">Phân tích đa khung</span></div>
+    <div class="card" style="margin-bottom:18px"><div class="row">
+      <select id="anCoin" aria-label="Coin cần phân tích"></select>
+      <button type="button" class="pill" id="analyze">Phân tích</button>
+    </div></div>
+    <div class="sec"><span class="lbl">Thông tin lệnh</span></div>
+  </div>
+
   <div id="form">
     <div class="card">
       <div class="row"><label class="lbl" for="sym">Coin</label><input id="sym" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="SUI"></div>
@@ -271,13 +280,18 @@ function send() {
     $(error[0]).focus();
     return;
   }
+  submit(buildPayload());
+}
+
+function submit(payload) {
+  if (sent) return;
   if (!inTelegram) {
     say("Chưa gửi được: Mở trang này bằng nút dưới khung chat của bot.", true);
     return;
   }
   sent = true;
   try {
-    tg.sendData(buildPayload());  // gửi xong Telegram tự đóng trang
+    tg.sendData(payload);  // gửi xong Telegram tự đóng trang
     say("Đã gửi cho bot. Kết quả nằm trong khung chat.");
   } catch (sendError) {
     sent = false;
@@ -323,6 +337,12 @@ function start() {
   if (cfg.h) {
     $("hint").textContent = cfg.h;
     $("hint").hidden = false;
+  }
+  if (Array.isArray(cfg.an) && cfg.an.length) {
+    $("anCoin").append(...cfg.an.map(coin => new Option(coin, coin)));
+    if (cfg.o && cfg.an.includes(cfg.o.s)) $("anCoin").value = cfg.o.s;
+    $("analyze").onclick = () => submit(JSON.stringify({ analyze: $("anCoin").value }));
+    $("analysis").hidden = false;
   }
   for (const id of ["ts", "ac"]) {
     $(id).onclick = () => { $(id).setAttribute("aria-pressed", !pressed(id)); draw(); };
