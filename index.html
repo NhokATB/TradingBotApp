@@ -66,6 +66,12 @@ footer > div { max-width:520px; margin:0 auto; padding:10px 16px calc(12px + env
       <select id="anCoin" aria-label="Coin cần phân tích"></select>
       <span class="pills"><button type="button" class="pill" id="analyze">Phân tích</button><button type="button" class="pill" id="analyzeShort" hidden>4h → 15m</button></span>
     </div></div>
+    <div id="schedule" hidden>
+      <div class="sec"><span class="lbl">Tự phân tích SUI khi đóng nến</span></div>
+      <div class="card" id="schRows"></div>
+      <p class="hint" id="schHint" aria-live="polite"></p>
+      <button type="button" class="pill" id="schSave" style="margin:10px 0 18px">Lưu lịch</button>
+    </div>
     <div class="sec"><span class="lbl">Thông tin lệnh</span></div>
   </div>
 
@@ -299,6 +305,56 @@ function submit(payload) {
   }
 }
 
+// ---------- Lịch tự phân tích ----------
+// cfg.sch do bot gửi: [{ k: dạng, n: tên, on: đang bật, tf: khung nến, tfs: các khung chọn được }]
+const FRAME_HOURS = { "1h": 1, "2h": 2, "4h": 4, "8h": 8, "12h": 12, "1d": 24 };
+function closeTimes(frame) {  // nến Binance tính từ 0h UTC = 7h VN
+  const step = FRAME_HOURS[frame];
+  if (step === 1) return "mỗi giờ";
+  return Array.from({ length: 24 / step }, (_, index) => (7 + index * step) % 24)
+    .sort((a, b) => a - b).map(hour => hour + "h").join(", ");
+}
+let savedSchedule = "";
+const schedulePayload = () => JSON.stringify({ schedule: cfg.sch.map(({ k, on, tf }) => ({ k, on, tf })) });
+function buildSchedule() {
+  for (const item of cfg.sch) {
+    const row = document.createElement("div"), name = document.createElement("span");
+    const side = document.createElement("span"), select = document.createElement("select");
+    const toggle = document.createElement("button");
+    row.className = "row";
+    name.className = "lbl";
+    name.textContent = item.n;
+    side.className = "pills";
+    select.append(...item.tfs.map(frame => new Option("Nến " + frame, frame)));
+    select.value = item.tf;
+    select.setAttribute("aria-label", "Khung nến: " + item.n);
+    select.onchange = () => { item.tf = select.value; drawSchedule(); };
+    toggle.type = "button";
+    toggle.className = "pill";
+    toggle.setAttribute("aria-label", "Tự phân tích: " + item.n);
+    toggle.onclick = () => { item.on = !item.on; drawSchedule(); };
+    item.draw = () => {
+      toggle.setAttribute("aria-pressed", item.on);
+      toggle.textContent = item.on ? "Đang bật" : "Đang tắt";
+    };
+    side.append(select, toggle);
+    row.append(name, side);
+    $("schRows").append(row);
+  }
+  savedSchedule = schedulePayload();
+  $("schSave").onclick = () => submit(schedulePayload());
+  $("schedule").hidden = false;
+  drawSchedule();
+}
+function drawSchedule() {
+  cfg.sch.forEach(item => item.draw());
+  const active = cfg.sch.filter(item => item.on);
+  const runs = active.reduce((total, item) => total + 24 / FRAME_HOURS[item.tf], 0);
+  $("schHint").textContent = (active.length
+    ? active.map(item => item.n + ": " + closeTimes(item.tf)).join(". ") + ". Tổng " + runs + " lượt mỗi ngày."
+    : "Đang tắt hết.") + (schedulePayload() === savedSchedule ? "" : " Chưa lưu, bấm Lưu lịch để áp dụng.");
+}
+
 // ---------- Khởi động ----------
 function fillTarget(id, raw) {
   const isPercent = raw.endsWith("%");
@@ -347,6 +403,7 @@ function start() {
       $("analyze").textContent = "Tổng thể";
       $("analyzeShort").hidden = false;
     }
+    if (Array.isArray(cfg.sch) && cfg.sch.length) buildSchedule();
     $("analysis").hidden = false;
   }
   for (const id of ["ts", "ac"]) {
