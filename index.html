@@ -308,11 +308,15 @@ function submit(payload) {
 // ---------- Lịch tự phân tích ----------
 // cfg.sch do bot gửi: [{ k: dạng, n: tên, on: đang bật, tf: khung nến, tfs: các khung chọn được }]
 const FRAME_HOURS = { "1h": 1, "2h": 2, "4h": 4, "8h": 8, "12h": 12, "1d": 24 };
-function closeTimes(frame) {  // nến Binance tính từ 0h UTC = 7h VN
+const WAKE_HOUR = 6;  // bot bỏ các nến đóng từ 0h tới trước giờ này, trùng WAKE_HOUR ở analysis_schedule_engine.py
+function closeHours(frame) {  // nến Binance tính từ 0h UTC = 7h VN
   const step = FRAME_HOURS[frame];
-  if (step === 1) return "mỗi giờ";
   return Array.from({ length: 24 / step }, (_, index) => (7 + index * step) % 24)
-    .sort((a, b) => a - b).map(hour => hour + "h").join(", ");
+    .filter(hour => hour >= WAKE_HOUR).sort((a, b) => a - b);
+}
+function closeTimes(frame) {
+  const hours = closeHours(frame);
+  return frame === "1h" ? "mỗi giờ từ " + hours[0] + "h tới " + hours.at(-1) + "h" : hours.map(hour => hour + "h").join(", ");
 }
 let savedSchedule = "";
 const schedulePayload = () => JSON.stringify({ schedule: cfg.sch.map(({ k, on, tf }) => ({ k, on, tf })) });
@@ -349,9 +353,9 @@ function buildSchedule() {
 function drawSchedule() {
   cfg.sch.forEach(item => item.draw());
   const active = cfg.sch.filter(item => item.on);
-  const runs = active.reduce((total, item) => total + 24 / FRAME_HOURS[item.tf], 0);
+  const runs = active.reduce((total, item) => total + closeHours(item.tf).length, 0);
   $("schHint").textContent = (active.length
-    ? active.map(item => item.n + ": " + closeTimes(item.tf)).join(". ") + ". Tổng " + runs + " lượt mỗi ngày."
+    ? active.map(item => item.n + ": " + closeTimes(item.tf)).join(". ") + ". Tổng " + runs + " lượt mỗi ngày, nghỉ từ 0h tới " + WAKE_HOUR + "h."
     : "Đang tắt hết.") + (schedulePayload() === savedSchedule ? "" : " Chưa lưu, bấm Lưu lịch để áp dụng.");
 }
 
